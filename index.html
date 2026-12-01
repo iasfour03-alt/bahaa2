@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تطبيق محاسبة الديليفري اليومي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @media print {
+            #bottomNav,
+            header button,
+            #addCompanyModal,
+            #deleteCompanyConfirmModal,
+            #resetConfirmModal,
+            #installGuideModal,
+            #toastBanner {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+                padding-bottom: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-24">
+    <div class="max-w-xl mx-auto px-3.5 pt-3 space-y-4">
+        <!-- Top Header & Date Navigation -->
+        <header class="bg-slate-900 text-white rounded-3xl p-4 shadow-md space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-motorcycle text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base font-black leading-tight truncate">محاسبة الديليفري</h1>
+                        <p class="text-[11px] text-slate-400 truncate">تنظيم الطلبات، التوصيل، والمشتريات</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <select id="currencySelect" onchange="updateCurrency()" aria-label="اختيار العملة" class="bg-slate-800 border border-slate-700 text-white text-xs font-extrabold rounded-xl px-2.5 py-2 focus:outline-none focus:border-emerald-400">
+                        <option value="₪">₪ شيكل</option>
+                        <option value="ر.س">ر.س ريال</option>
+                        <option value="د.أ">د.أ دينار</option>
+                        <option value="ج.م">ج.م جنيه</option>
+                        <option value="د.إ">د.إ درهم</option>
+                        <option value="$">$ دولار</option>
+                    </select>
+                    <button type="button" onclick="openInstallGuide()" title="تثبيت التطبيق" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold px-2.5 py-2 rounded-xl transition flex items-center gap-1">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <span class="hidden sm:inline">تثبيت</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-1.5 bg-white/5 border border-white/10 rounded-2xl p-1.5">
+                <button type="button" onclick="shiftActiveDate(-1)" title="اليوم السابق" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition shrink-0">
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+
+                <div class="flex items-center gap-2 flex-1 justify-center min-w-0">
+                    <input
+                        type="date"
+                        id="activeDateInput"
+                        onchange="onActiveDateChange(this.value)"
+                        class="bg-transparent text-white text-xs font-extrabold focus:outline-none text-center"
+                    >
+                    <button type="button" onclick="goToToday()" class="text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 px-2 py-1 rounded-lg transition shrink-0">
+                        اليوم
+                    </button>
+                </div>
+
+                <button type="button" onclick="shiftActiveDate(1)" title="اليوم التالي" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition shrink-0">
+                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== VIEW 1: DAILY ACCOUNTING ==================== -->
+        <main id="dailyView" class="space-y-4">
+            <!-- 1. Opening Balance Card (الرصيد الافتتاحي لليوم) -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="openingBalanceInput" class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                            <i class="fa-solid fa-wallet text-xs"></i>
+                        </span>
+                        <span>الرصيد الافتتاحي لليوم (العُهدة / الكاش)</span>
+                    </label>
+                    <span class="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">بداية اليوم</span>
+                </div>
+                <div class="relative flex items-center">
+                    <input
+                        type="number"
+                        id="openingBalanceInput"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        oninput="updateOpeningBalance(this.value)"
+                        class="w-full bg-slate-50 border border-slate-200 focus:border-amber-500 focus:bg-white rounded-xl py-3 px-4 text-lg font-extrabold text-slate-900 focus:outline-none transition"
+                    >
+                    <span class="currency-symbol absolute left-4 text-sm font-bold text-slate-400">₪</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1.5">المبلغ النقدي المتوفر معك في بداية اليوم قبل استلام أو تسليم أي طلبات.</p>
+            </section>
+
+            <!-- 2. Multi-Company Selector & Filter -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
+                            <i class="fa-solid fa-building text-xs"></i>
+                        </span>
+                        <span>شركات التوصيل والطلبات</span>
+                    </h2>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="openAddCompanyModal('add')" class="text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>شركة جديدة</span>
+                        </button>
+                        <button type="button" onclick="openAddCompanyModal('manage')" title="تعديل أو حذف الشركات" class="text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg transition flex items-center gap-1">
+                            <i class="fa-solid fa-sliders"></i>
+                            <span>إدارة</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Company Pills -->
+                <div id="companyTabsContainer" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+
+                <!-- Selected Company Quick Mini-Stats -->
+                <div id="selectedCompanyStats" class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center bg-slate-50/80 rounded-xl p-2.5">
+                    <div>
+                        <span class="block text-[10px] text-slate-500 font-semibold">عدد الطلبات</span>
+                        <span id="compOrdersCount" class="text-sm font-extrabold text-slate-800">0</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-slate-500 font-semibold">مجموع التوصيل</span>
+                        <span id="compDeliveryTotal" class="text-sm font-extrabold text-emerald-600">0.00</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-slate-500 font-semibold">قيمة الطلبيات</span>
+                        <span id="compOrderValueTotal" class="text-sm font-extrabold text-blue-700">0.00</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Add Order Form (تسجيل الطلبات) -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                            <i class="fa-solid fa-box-open text-xs"></i>
+                        </span>
+                        <span id="orderFormTitle">تسجيل طلب جديد</span>
+                    </h2>
+                    <button type="button" id="cancelEditOrderBtn" onclick="cancelOrderEdit()" class="hidden text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        إلغاء التعديل
+                    </button>
+                </div>
+
+                <form id="orderForm" onsubmit="handleOrderSubmit(event)" class="space-y-3">
+                    <input type="hidden" id="editOrderId" value="">
+
+                    <!-- Company for this order -->
+                    <div>
+                        <label for="orderCompanySelect" class="block text-xs font-bold text-slate-700 mb-1">الشركة / المصدر</label>
+                        <select id="orderCompanySelect" required class="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl py-2.5 px-3 text-sm font-bold text-slate-800 focus:outline-none"></select>
+                    </div>
+
+                    <!-- Order Value & Delivery Fee -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="orderValueInput" class="block text-xs font-bold text-slate-700 mb-1">قيمة الطلبية</label>
+                            <div class="relative flex items-center">
+                                <input type="number" id="orderValueInput" step="0.01" min="0" required placeholder="0.00" class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl py-2.5 px-3 text-sm font-extrabold text-slate-900 focus:outline-none">
+                                <span class="currency-symbol absolute left-3 text-xs font-bold text-slate-400">₪</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="deliveryFeeInput" class="block text-xs font-bold text-slate-700 mb-1">قيمة التوصيل (أجرتك)</label>
+                            <div class="relative flex items-center">
+                                <input type="number" id="deliveryFeeInput" step="0.01" min="0" required placeholder="0.00" class="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white rounded-xl py-2.5 px-3 text-sm font-extrabold text-emerald-700 focus:outline-none">
+                                <span class="currency-symbol absolute left-3 text-xs font-bold text-slate-400">₪</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payment Method & Reference/Note -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">تحصيل الطلبية</label>
+                            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                                <button type="button" id="payCashBtn" onclick="setPaymentType('cash')" class="pay-type-btn py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">كاش</button>
+                                <button type="button" id="payOnlineBtn" onclick="setPaymentType('online')" class="pay-type-btn py-1.5 rounded-lg text-xs font-bold text-slate-600 transition">أونلاين</button>
+                            </div>
+                            <input type="hidden" id="paymentTypeInput" value="cash">
+                        </div>
+                        <div>
+                            <label for="orderNoteInput" class="block text-xs font-bold text-slate-700 mb-1">رقم الطلب / ملاحظة</label>
+                            <input type="text" id="orderNoteInput" placeholder="اختياري..." class="w-full bg-slate-50 border border-slate-200 focus:border-slate-400 focus:bg-white rounded-xl py-2 px-3 text-xs font-semibold text-slate-800 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <button type="submit" id="submitOrderBtn" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-extrabold py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                        <i class="fa-solid fa-plus-circle"></i>
+                        <span>إضافة الطلب إلى سجل اليوم</span>
+                    </button>
+                </form>
+
+                <!-- Orders List -->
+                <div class="mt-4 pt-3 border-t border-slate-100">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-slate-700">سجل الطلبات (<span id="filteredOrdersCount">0</span>)</span>
+                        <span id="filterStatusBadge" class="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">جميع الشركات</span>
+                    </div>
+                    <div id="ordersListContainer" class="space-y-2 max-h-72 overflow-y-auto pr-0.5"></div>
+                </div>
+            </section>
+
+            <!-- 4. Expenses / Purchases Section (خانة المشتريات) -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+                            <i class="fa-solid fa-receipt text-xs"></i>
+                        </span>
+                        <span>المشتريات والمصاريف اليومية</span>
+                    </h2>
+                    <span class="text-xs font-extrabold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg">
+                        المجموع: <span id="expensesTotalBadge">0.00</span> <span class="currency-symbol">₪</span>
+                    </span>
+                </div>
+
+                <!-- Quick Expense Chips -->
+                <div class="flex flex-wrap gap-1.5 mb-3">
+                    <button type="button" onclick="quickFillExpense('بنزين / وقود')" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition">⛽ بنزين</button>
+                    <button type="button" onclick="quickFillExpense('فطور / غداء')" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition">🍽️ وجبة</button>
+                    <button type="button" onclick="quickFillExpense('قهوة / مشروبات')" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition">☕ مشروب</button>
+                    <button type="button" onclick="quickFillExpense('صيانة / غسيل')" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full transition">🛠️ صيانة</button>
+                </div>
+
+                <form id="expenseForm" onsubmit="handleExpenseSubmit(event)" class="space-y-2.5">
+                    <div class="grid grid-cols-12 gap-2">
+                        <div class="col-span-7">
+                            <input type="text" id="expenseTitleInput" required placeholder="بيان المشترى (مثال: بنزين)" class="w-full bg-slate-50 border border-slate-200 focus:border-rose-500 focus:bg-white rounded-xl py-2.5 px-3 text-xs font-bold text-slate-800 focus:outline-none">
+                        </div>
+                        <div class="col-span-5 relative flex items-center">
+                            <input type="number" id="expenseAmountInput" step="0.01" min="0.01" required placeholder="المبلغ" class="w-full bg-slate-50 border border-slate-200 focus:border-rose-500 focus:bg-white rounded-xl py-2.5 px-3 text-xs font-extrabold text-rose-700 focus:outline-none">
+                            <span class="currency-symbol absolute left-2.5 text-[11px] font-bold text-slate-400">₪</span>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-rose-600 hover:bg-rose-500 active:scale-[0.99] text-white font-extrabold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-xs">
+                        <i class="fa-solid fa-minus-circle"></i>
+                        <span>تسجيل مشترى / مصروف</span>
+                    </button>
+                </form>
+
+                <!-- Expenses List -->
+                <div id="expensesListContainer" class="mt-3 pt-3 border-t border-slate-100 space-y-2 max-h-52 overflow-y-auto"></div>
+            </section>
+
+            <!-- 5. Final Daily Totals & Cash Summary (المجاميع النهائية لليوم) -->
+            <section class="bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 text-white rounded-3xl p-4 shadow-lg space-y-3">
+                <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <h2 class="text-sm font-extrabold flex items-center gap-2">
+                        <i class="fa-solid fa-calculator text-amber-400"></i>
+                        <span>الملخص والمجاميع النهائية لليوم</span>
+                    </h2>
+                    <span id="summaryDateLabel" class="text-[11px] font-bold text-slate-300 bg-white/10 px-2.5 py-0.5 rounded-full"></span>
+                </div>
+
+                <!-- Primary Required Totals: مجموع قيمة التوصيل و مجموع قيمة الطلبيات -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-emerald-500/15 border border-emerald-400/30 rounded-2xl p-3">
+                        <span class="block text-[11px] font-bold text-emerald-300">مجموع قيمة التوصيل</span>
+                        <span id="totalDeliverySummary" class="text-xl font-black text-emerald-400 mt-0.5 block">0.00</span>
+                        <span class="text-[10px] text-emerald-200/80">إجمالي أجور التوصيل</span>
+                    </div>
+                    <div class="bg-blue-500/15 border border-blue-400/30 rounded-2xl p-3">
+                        <span class="block text-[11px] font-bold text-blue-300">مجموع قيمة الطلبيات</span>
+                        <span id="totalOrdersValueSummary" class="text-xl font-black text-blue-300 mt-0.5 block">0.00</span>
+                        <span class="text-[10px] text-blue-200/80">إجمالي قيمة البضائع/الطلبات</span>
+                    </div>
+                </div>
+
+                <!-- Detailed Breakdown -->
+                <div class="bg-white/5 rounded-2xl p-3 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-300">الرصيد الافتتاحي (العُهدة):</span>
+                        <span id="summaryOpeningBalance" class="font-extrabold text-amber-300">0.00 ₪</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-300">مقبوضات الطلبيات الكاش:</span>
+                        <span id="summaryCashOrders" class="font-bold text-white">0.00 ₪</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-300">إجمالي المشتريات والمصاريف:</span>
+                        <span id="summaryExpenses" class="font-extrabold text-rose-400">- 0.00 ₪</span>
+                    </div>
+                    <div class="border-t border-white/10 pt-2 flex items-center justify-between text-sm">
+                        <span class="font-extrabold text-amber-300">الكاش المتوقع في حوزتك:</span>
+                        <span id="summaryExpectedCash" class="font-black text-lg text-amber-300">0.00 ₪</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs pt-1 border-t border-white/10">
+                        <span class="font-bold text-emerald-300">صافي ربح اليوم (التوصيل - المشتريات):</span>
+                        <span id="summaryNetProfit" class="font-black text-emerald-400">0.00 ₪</span>
+                    </div>
+                </div>
+
+                <!-- Per-Company Breakdown Table -->
+                <div>
+                    <h3 class="text-xs font-extrabold text-slate-300 mb-2">تفصيل الحساب حسب كل شركة:</h3>
+                    <div id="companiesBreakdownList" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Daily Action Buttons -->
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="shareDailyReportWhatsApp()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>مشاركة التقرير</span>
+                    </button>
+                    <button type="button" onclick="closeDayAndStartNext()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-forward-step text-xs"></i>
+                        <span>إغلاق اليوم والانتقال</span>
+                    </button>
+                </div>
+
+                <button type="button" onclick="openResetModal()" class="w-full bg-white/5 hover:bg-red-500/20 text-rose-300 border border-white/10 font-bold py-2 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                    <span>تصفير بيانات هذا اليوم</span>
+                </button>
+            </section>
+        </main>
+
+        <!-- ==================== VIEW 2: MONTHLY REPORT ==================== -->
+        <main id="monthlyView" class="hidden space-y-4">
+            <!-- Month Picker & Quick Actions -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                                <i class="fa-solid fa-calendar-days text-xs"></i>
+                            </span>
+                            <span>التقرير الشهري الشامل</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">كافة الحركات المالية وصافي الربح خلال الشهر</p>
+                    </div>
+                    <input
+                        type="month"
+                        id="monthPickerInput"
+                        onchange="renderMonthlyReport()"
+                        class="bg-slate-50 border border-slate-200 focus:border-indigo-500 rounded-xl py-2 px-3 text-xs font-extrabold text-slate-800 focus:outline-none"
+                    >
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="shareMonthlyReportWhatsApp()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                        <span>مشاركة ملخص الشهر</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-white font-extrabold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-print text-xs"></i>
+                        <span>طباعة / حفظ PDF</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Monthly Key KPIs -->
+            <section class="grid grid-cols-2 gap-2.5">
+                <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-3.5 shadow-sm">
+                    <span class="text-[11px] font-bold text-emerald-100 block">صافي الربح الشهري</span>
+                    <span id="monthlyNetProfit" class="text-lg font-black mt-0.5 block">0.00</span>
+                    <span class="text-[10px] text-emerald-100/80">التوصيل ناقص المشتريات</span>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+                    <span class="text-[11px] font-bold text-slate-500 block">مجموع قيمة التوصيل</span>
+                    <span id="monthlyTotalDelivery" class="text-lg font-black text-emerald-600 mt-0.5 block">0.00</span>
+                    <span class="text-[10px] text-slate-400">أجور التوصيل المحققة</span>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+                    <span class="text-[11px] font-bold text-slate-500 block">مجموع قيمة الطلبيات</span>
+                    <span id="monthlyTotalOrdersValue" class="text-lg font-black text-blue-700 mt-0.5 block">0.00</span>
+                    <span class="text-[10px] text-slate-400">إجمالي قيمة الطلبات</span>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+                    <span class="text-[11px] font-bold text-slate-500 block">مجموع المشتريات</span>
+                    <span id="monthlyTotalExpenses" class="text-lg font-black text-rose-600 mt-0.5 block">0.00</span>
+                    <span class="text-[10px] text-slate-400">المصاريف والمشتريات</span>
+                </div>
+            </section>
+
+            <!-- Monthly Activity Counters -->
+            <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 grid grid-cols-3 gap-2 text-center">
+                <div class="bg-slate-50 rounded-xl p-2">
+                    <span class="text-[10px] font-bold text-slate-500 block">أيام النشاط</span>
+                    <span id="monthlyActiveDaysCount" class="text-sm font-black text-slate-800">0</span>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-2">
+                    <span class="text-[10px] font-bold text-slate-500 block">إجمالي الطلبات</span>
+                    <span id="monthlyOrdersCount" class="text-sm font-black text-blue-700">0</span>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-2">
+                    <span class="text-[10px] font-bold text-slate-500 block">عدد المشتريات</span>
+                    <span id="monthlyExpensesCount" class="text-sm font-black text-rose-600">0</span>
+                </div>
+            </section>
+
+            <!-- Monthly Per-Company Breakdown -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <h3 class="text-sm font-extrabold text-slate-800 mb-2.5 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie text-indigo-600 text-xs"></i>
+                    <span>أداء الشركات خلال الشهر</span>
+                </h3>
+                <div id="monthlyCompaniesBreakdown" class="space-y-2"></div>
+            </section>
+
+            <!-- Monthly Transactions Log with Filters -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-slate-700 text-xs"></i>
+                        <span>سجل كافة الحركات (<span id="monthlyTxCount">0</span>)</span>
+                    </h3>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="monthlyTxTypeFilter" onchange="renderMonthlyReport()" class="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2.5 text-xs font-bold text-slate-700 focus:outline-none">
+                        <option value="ALL">كل الحركات (طلبات + مشتريات)</option>
+                        <option value="ORDER">الطلبات فقط</option>
+                        <option value="EXPENSE">المشتريات فقط</option>
+                    </select>
+                    <select id="monthlyCompanyFilter" onchange="renderMonthlyReport()" class="bg-slate-50 border border-slate-200 rounded-xl py-2 px-2.5 text-xs font-bold text-slate-700 focus:outline-none">
+                        <option value="ALL">كل الشركات</option>
+                    </select>
+                </div>
+
+                <div id="monthlyTransactionsList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Bottom Navigation Bar -->
+    <nav id="bottomNav" class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 z-40">
+        <div class="max-w-xl mx-auto px-4 py-2 grid grid-cols-2 gap-2">
+            <button type="button" id="navDailyBtn" onclick="switchMainTab('daily')" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold text-slate-900 bg-slate-100 transition">
+                <i class="fa-solid fa-calendar-day"></i>
+                <span>الحساب اليومي</span>
+            </button>
+            <button type="button" id="navMonthlyBtn" onclick="switchMainTab('monthly')" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-extrabold text-slate-500 hover:bg-slate-50 transition">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>التقرير الشهري</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Add / Edit / Manage Companies Modal -->
+    <div id="addCompanyModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <h3 id="companyModalTitle" class="font-extrabold text-base text-slate-800">إدارة شركات التوصيل</h3>
+                <button type="button" onclick="closeAddCompanyModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="handleAddCompany(event)" class="space-y-3">
+                <input type="hidden" id="editingCompanyId" value="">
+                <div class="flex items-center justify-between">
+                    <label for="newCompanyNameInput" id="companyFormLabel" class="block text-xs font-bold text-slate-700">اسم الشركة أو المصدر</label>
+                    <button type="button" id="cancelEditCompanyBtn" onclick="resetCompanyEditorForm()" class="hidden text-[11px] font-bold text-slate-500 hover:text-slate-800 bg-slate-100 px-2 py-0.5 rounded">إلغاء التعديل</button>
+                </div>
+                <input type="text" id="newCompanyNameInput" required placeholder="مثال: هنقرستيشن، مطعم الشام..." class="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-xl py-2.5 px-3 text-sm font-bold text-slate-800 focus:outline-none">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">لون مميز للشركة</label>
+                    <div id="colorPickerContainer" class="flex items-center gap-2"></div>
+                    <input type="hidden" id="selectedCompanyColor" value="#2563eb">
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="submit" id="saveCompanySubmitBtn" class="flex-1 bg-blue-700 hover:bg-blue-600 text-white font-extrabold py-2.5 rounded-xl text-sm">حفظ الشركة</button>
+                    <button type="button" onclick="closeAddCompanyModal()" class="px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm">إغلاق</button>
+                </div>
+            </form>
+
+            <!-- Existing Companies List with Edit & Delete Options -->
+            <div class="pt-3 border-t border-slate-100 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-slate-700">قائمة الشركات (<span id="modalCompaniesCount">0</span>)</span>
+                    <span class="text-[10px] text-slate-400">تعديل أو حذف فوري للقائمة</span>
+                </div>
+                <div id="manageCompaniesList" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Company Confirmation Modal -->
+    <div id="deleteCompanyConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-base text-slate-900">حذف الشركة؟</h3>
+                <p class="text-xs text-slate-500 mt-1">هل أنت متأكد من حذف شركة <span id="deleteCompanyTargetName" class="font-extrabold text-slate-800"></span>؟ ستبقى الطلبات السابقة محفوظة في السجل.</p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" id="confirmDeleteCompanyBtn" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-extrabold py-2.5 rounded-xl text-sm">نعم، حذف</button>
+                <button type="button" onclick="closeDeleteCompanyModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm">تراجع</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Day Confirmation Modal -->
+    <div id="resetConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-base text-slate-900">تصفير بيانات هذا اليوم؟</h3>
+                <p class="text-xs text-slate-500 mt-1">سيتم حذف الطلبات والمشتريات والرصيد الافتتاحي لليوم المحدد (<span id="resetTargetDateLabel" class="font-bold text-slate-700"></span>) فقط، ولن تتأثر الأيام الأخرى.</p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="confirmResetDay()" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-extrabold py-2.5 rounded-xl text-sm">نعم، تصفير اليوم</button>
+                <button type="button" onclick="closeResetModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm">تراجع</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl z-50 hidden transition"></div>
+
+    <!-- Install / APK Guide Modal -->
+    <div id="installGuideModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3 text-right">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <h3 class="font-extrabold text-sm text-slate-900">تثبيت التطبيق على الهاتف</h3>
+                <button type="button" onclick="closeInstallGuide()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                لإضافة التطبيق إلى شاشة هاتفك الأندرويد والعمل بملء الشاشة: افتح القائمة العلوية في متصفح Chrome واضغط على <strong>"تثبيت التطبيق"</strong> أو <strong>"الإضافة إلى الشاشة الرئيسية"</strong>.
+            </p>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 text-[11px] text-slate-700 leading-relaxed">
+                <p class="font-extrabold text-slate-900">تحويله إلى ملف أندرويد (APK) حقيقي:</p>
+                <p><strong>1. عبر Capacitor (الأسهل محلياً):</strong> ضع الملف داخل مجلد <code>www/index.html</code> ثم شغّل: <code>npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/android && npx cap init "DeliveryFinance" "com.delivery.finance" --web-dir=www && npx cap add android && npx cap open android</code> ثم ابنِ <strong>Build APK</strong> من Android Studio.</p>
+                <p><strong>2. عبر PWABuilder:</strong> ارفع الصفحة على استضافة HTTPS ثم أدخل الرابط في <strong>pwabuilder.com</strong> لتوليد حزمة أندرويد مباشرة.</p>
+            </div>
+            <button type="button" onclick="closeInstallGuide()" class="w-full bg-slate-900 text-white font-extrabold py-2.5 rounded-xl text-xs">حسناً</button>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'delivery_finance_v2_state';
+        const LEGACY_STORAGE_KEY = 'delivery_finance_v1_state';
+        const DEFAULT_COMPANIES = [
+            { id: 'talabat', name: 'طلبات', color: '#f97316' },
+            { id: 'careem', name: 'كريم', color: '#10b981' },
+            { id: 'mrsool', name: 'مرسول', color: '#8b5cf6' },
+            { id: 'jahez', name: 'جاهز', color: '#ef4444' },
+            { id: 'direct', name: 'طلب مباشر', color: '#2563eb' }
+        ];
+        const COMPANY_COLORS = ['#2563eb', '#10b981', '#f97316', '#8b5cf6', '#ef4444', '#eab308', '#06b6d4', '#ec4899'];
+
+        function getTodayISO() {
+            const now = new Date();
+            const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+            return local.toISOString().slice(0, 10);
+        }
+
+        function shiftDateByDays(dateStr, deltaDays) {
+            const parts = dateStr.split('-').map(Number);
+            const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+            return dt.toISOString().slice(0, 10);
+        }
+
+        function createEmptyDayRecord() {
+            return {
+                openingBalance: 0,
+                orders: [],
+                expenses: []
+            };
+        }
+
+        let currentActiveDate = getTodayISO();
+        let activeTabView = 'daily'; // 'daily' | 'monthly'
+
+        let appState = {
+            currency: '₪',
+            selectedFilterCompany: 'ALL',
+            companies: [...DEFAULT_COMPANIES],
+            days: {}
+        };
+
+        function getDayData(dateStr) {
+            if (!appState.days || typeof appState.days !== 'object') {
+                appState.days = {};
+            }
+            if (!appState.days[dateStr]) {
+                appState.days[dateStr] = createEmptyDayRecord();
+            }
+            if (!Array.isArray(appState.days[dateStr].orders)) {
+                appState.days[dateStr].orders = [];
+            }
+            if (!Array.isArray(appState.days[dateStr].expenses)) {
+                appState.days[dateStr].expenses = [];
+            }
+            appState.days[dateStr].openingBalance = Number(appState.days[dateStr].openingBalance) || 0;
+            return appState.days[dateStr];
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appState = {
+                        currency: parsed.currency || '₪',
+                        selectedFilterCompany: parsed.selectedFilterCompany || 'ALL',
+                        companies: Array.isArray(parsed.companies) && parsed.companies.length > 0
+                            ? parsed.companies
+                            : [...DEFAULT_COMPANIES],
+                        days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {}
+                    };
+                } else {
+                    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+                    if (legacyRaw) {
+                        const legacy = JSON.parse(legacyRaw);
+                        const today = getTodayISO();
+                        appState.currency = legacy.currency || '₪';
+                        appState.companies = Array.isArray(legacy.companies) && legacy.companies.length > 0
+                            ? legacy.companies
+                            : [...DEFAULT_COMPANIES];
+                        appState.days[today] = {
+                            openingBalance: Number(legacy.openingBalance) || 0,
+                            orders: Array.isArray(legacy.orders) ? legacy.orders : [],
+                            expenses: Array.isArray(legacy.expenses) ? legacy.expenses : []
+                        };
+                        saveState();
+                    }
+                }
+                getDayData(currentActiveDate);
+            } catch (e) {
+                console.error('Error loading state:', e);
+                appState = {
+                    currency: '₪',
+                    selectedFilterCompany: 'ALL',
+                    companies: [...DEFAULT_COMPANIES],
+                    days: { [currentActiveDate]: createEmptyDayRecord() }
+                };
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Error saving state:', e);
+                showToast('تعذر حفظ البيانات في التخزين المحلي');
+            }
+        }
+
+        // ==================== CURRENCY & FORMATTING ====================
+        function formatMoney(num) {
+            const val = Number(num) || 0;
+            return val.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function formatCurrency(num) {
+            return `${formatMoney(num)} ${appState.currency}`;
+        }
+
+        function updateCurrency() {
+            const selectEl = document.getElementById('currencySelect');
+            if (!selectEl) return;
+            appState.currency = selectEl.value;
+            saveState();
+            document.querySelectorAll('.currency-symbol').forEach(el => {
+                el.textContent = appState.currency;
+            });
+            syncDayUI();
+            if (activeTabView === 'monthly') {
+                renderMonthlyReport();
+            }
+            showToast(`تم تغيير العملة إلى ${appState.currency}`);
+        }
+
+        // ==================== VIEW SWITCHING (DAILY / MONTHLY) ====================
+        function switchMainTab(tabName) {
+            activeTabView = tabName === 'monthly' ? 'monthly' : 'daily';
+
+            const dailyView = document.getElementById('dailyView');
+            const monthlyView = document.getElementById('monthlyView');
+            const navDailyBtn = document.getElementById('navDailyBtn');
+            const navMonthlyBtn = document.getElementById('navMonthlyBtn');
+
+            if (activeTabView === 'daily') {
+                dailyView.classList.remove('hidden');
+                monthlyView.classList.add('hidden');
+                navDailyBtn.classList.add('text-slate-900', 'bg-slate-100');
+                navDailyBtn.classList.remove('text-slate-500');
+                navMonthlyBtn.classList.remove('text-slate-900', 'bg-slate-100');
+                navMonthlyBtn.classList.add('text-slate-500');
+                syncDayUI();
+            } else {
+                dailyView.classList.add('hidden');
+                monthlyView.classList.remove('hidden');
+                navMonthlyBtn.classList.add('text-slate-900', 'bg-slate-100');
+                navMonthlyBtn.classList.remove('text-slate-500');
+                navDailyBtn.classList.remove('text-slate-900', 'bg-slate-100');
+                navDailyBtn.classList.add('text-slate-500');
+                populateMonthlyCompanyFilter();
+                renderMonthlyReport();
+            }
+        }
+
+        function shiftActiveDate(deltaDays) {
+            currentActiveDate = shiftDateByDays(currentActiveDate, deltaDays);
+            resetOrderForm();
+            syncDayUI();
+        }
+
+        function goToToday() {
+            currentActiveDate = getTodayISO();
+            resetOrderForm();
+            syncDayUI();
+            showToast('تم الانتقال إلى اليوم الحالي');
+        }
+
+        function onActiveDateChange(newDate) {
+            if (!newDate) return;
+            currentActiveDate = newDate;
+            resetOrderForm();
+            syncDayUI();
+        }
+
+        function closeDayAndStartNext() {
+            const currentDay = getDayData(currentActiveDate);
+            const totals = calculateDayTotals(currentDay);
+            const nextDate = shiftDateByDays(currentActiveDate, 1);
+            const nextDay = getDayData(nextDate);
+
+            if (nextDay.openingBalance === 0 && nextDay.orders.length === 0 && nextDay.expenses.length === 0) {
+                nextDay.openingBalance = Math.max(0, Number(totals.expectedCash.toFixed(2)));
+            }
+
+            currentActiveDate = nextDate;
+            saveState();
+            resetOrderForm();
+            syncDayUI();
+            showToast(`تم إغلاق اليوم والانتقال إلى ${nextDate}`);
+        }
+
+        function syncDayUI() {
+            const day = getDayData(currentActiveDate);
+
+            document.querySelectorAll('.currency-symbol').forEach(el => {
+                el.textContent = appState.currency;
+            });
+
+            const activeDateEl = document.getElementById('activeDateInput');
+            if (activeDateEl) activeDateEl.value = currentActiveDate;
+
+            const summaryDateLabel = document.getElementById('summaryDateLabel');
+            if (summaryDateLabel) summaryDateLabel.textContent = currentActiveDate;
+
+            const openingInput = document.getElementById('openingBalanceInput');
+            if (openingInput) {
+                openingInput.value = day.openingBalance > 0 ? day.openingBalance : '';
+            }
+
+            if (appState.selectedFilterCompany !== 'ALL' && !findCompany(appState.selectedFilterCompany)) {
+                appState.selectedFilterCompany = 'ALL';
+            }
+
+            renderCompanyTabs();
+            populateOrderCompanySelect();
+            updateSelectedCompanyStats();
+            renderOrdersList();
+            renderExpensesList();
+            renderDailySummary();
+        }
+
+        function updateOpeningBalance(val) {
+            const day = getDayData(currentActiveDate);
+            const num = parseFloat(val);
+            day.openingBalance = !isNaN(num) && num >= 0 ? num : 0;
+            saveState();
+            renderDailySummary();
+        }
+
+        // ==================== COMPANIES MANAGEMENT ====================
+        function findCompany(companyId) {
+            return appState.companies.find(c => c.id === companyId);
+        }
+
+        function getCompanyName(companyId) {
+            const comp = findCompany(companyId);
+            return comp ? comp.name : 'شركة محذوفة';
+        }
+
+        function renderCompanyTabs() {
+            const container = document.getElementById('companyTabsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const allBtn = document.createElement('button');
+            allBtn.type = 'button';
+            const isAllSelected = appState.selectedFilterCompany === 'ALL';
+            allBtn.className = `shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 border ${
+                isAllSelected
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`;
+            allBtn.innerHTML = `<i class="fa-solid fa-layer-group"></i><span>الكل</span>`;
+            allBtn.onclick = () => selectFilterCompany('ALL');
+            container.appendChild(allBtn);
+
+            appState.companies.forEach(comp => {
+                const isSelected = appState.selectedFilterCompany === comp.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 border ${
+                    isSelected
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`;
+                btn.innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${comp.color}"></span>
+                    <span>${escapeHtml(comp.name)}</span>
+                `;
+                btn.onclick = () => selectFilterCompany(comp.id);
+                container.appendChild(btn);
+            });
+        }
+
+        function selectFilterCompany(companyId) {
+            appState.selectedFilterCompany = companyId;
+            saveState();
+
+            const orderCompSelect = document.getElementById('orderCompanySelect');
+            if (companyId !== 'ALL' && orderCompSelect && findCompany(companyId)) {
+                orderCompSelect.value = companyId;
+            }
+
+            renderCompanyTabs();
+            updateSelectedCompanyStats();
+            renderOrdersList();
+        }
+
+        function populateOrderCompanySelect() {
+            const select = document.getElementById('orderCompanySelect');
+            if (!select) return;
+            const prevValue = select.value;
+            select.innerHTML = '';
+
+            appState.companies.forEach(comp => {
+                const opt = document.createElement('option');
+                opt.value = comp.id;
+                opt.textContent = comp.name;
+                select.appendChild(opt);
+            });
+
+            if (appState.selectedFilterCompany !== 'ALL' && findCompany(appState.selectedFilterCompany)) {
+                select.value = appState.selectedFilterCompany;
+            } else if (prevValue && findCompany(prevValue)) {
+                select.value = prevValue;
+            } else if (appState.companies.length > 0) {
+                select.value = appState.companies[0].id;
+            }
+        }
+
+        function renderColorPicker(activeHex) {
+            const colorContainer = document.getElementById('colorPickerContainer');
+            const hiddenColor = document.getElementById('selectedCompanyColor');
+            const chosenHex = COMPANY_COLORS.includes(activeHex) ? activeHex : COMPANY_COLORS[0];
+            if (hiddenColor) hiddenColor.value = chosenHex;
+
+            if (!colorContainer) return;
+            colorContainer.innerHTML = '';
+            COMPANY_COLORS.forEach(hex => {
+                const isSelected = hex === chosenHex;
+                const swatch = document.createElement('button');
+                swatch.type = 'button';
+                swatch.className = `w-7 h-7 rounded-full transition transform ${isSelected ? 'ring-2 ring-offset-2 ring-slate-900 scale-110' : 'opacity-80 hover:opacity-100'}`;
+                swatch.style.backgroundColor = hex;
+                swatch.onclick = () => {
+                    if (hiddenColor) hiddenColor.value = hex;
+                    colorContainer.querySelectorAll('button').forEach(b => {
+                        b.className = 'w-7 h-7 rounded-full transition transform opacity-80 hover:opacity-100';
+                    });
+                    swatch.className = 'w-7 h-7 rounded-full transition transform ring-2 ring-offset-2 ring-slate-900 scale-110';
+                };
+                colorContainer.appendChild(swatch);
+            });
+        }
+
+        function resetCompanyEditorForm() {
+            const editIdEl = document.getElementById('editingCompanyId');
+            const nameInput = document.getElementById('newCompanyNameInput');
+            const formLabel = document.getElementById('companyFormLabel');
+            const saveBtn = document.getElementById('saveCompanySubmitBtn');
+            const cancelBtn = document.getElementById('cancelEditCompanyBtn');
+
+            if (editIdEl) editIdEl.value = '';
+            if (nameInput) nameInput.value = '';
+            if (formLabel) formLabel.textContent = 'اسم الشركة أو المصدر';
+            if (saveBtn) saveBtn.textContent = 'حفظ الشركة';
+            if (cancelBtn) cancelBtn.classList.add('hidden');
+            renderColorPicker(COMPANY_COLORS[0]);
+        }
+
+        function startEditCompany(companyId) {
+            const comp = findCompany(companyId);
+            if (!comp) return;
+
+            const editIdEl = document.getElementById('editingCompanyId');
+            const nameInput = document.getElementById('newCompanyNameInput');
+            const formLabel = document.getElementById('companyFormLabel');
+            const saveBtn = document.getElementById('saveCompanySubmitBtn');
+            const cancelBtn = document.getElementById('cancelEditCompanyBtn');
+
+            if (editIdEl) editIdEl.value = comp.id;
+            if (nameInput) nameInput.value = comp.name;
+            if (formLabel) formLabel.textContent = `تعديل الشركة: ${comp.name}`;
+            if (saveBtn) saveBtn.textContent = 'تحديث الشركة';
+            if (cancelBtn) cancelBtn.classList.remove('hidden');
+            renderColorPicker(comp.color);
+
+            setTimeout(() => {
+                if (nameInput) nameInput.focus();
+            }, 40);
+        }
+
+        function openAddCompanyModal(mode) {
+            resetCompanyEditorForm();
+            renderManageCompaniesList();
+
+            const modal = document.getElementById('addCompanyModal');
+            const nameInput = document.getElementById('newCompanyNameInput');
+            if (modal) modal.classList.remove('hidden');
+
+            if (mode !== 'manage') {
+                setTimeout(() => {
+                    if (nameInput) nameInput.focus();
+                }, 50);
+            }
+        }
+
+        function closeAddCompanyModal() {
+            resetCompanyEditorForm();
+            const modal = document.getElementById('addCompanyModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function renderManageCompaniesList() {
+            const listEl = document.getElementById('manageCompaniesList');
+            const countEl = document.getElementById('modalCompaniesCount');
+            if (countEl) countEl.textContent = appState.companies.length;
+            if (!listEl) return;
+
+            listEl.innerHTML = '';
+            if (appState.companies.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">لا توجد شركات مضافة</p>`;
+                return;
+            }
+
+            appState.companies.forEach(comp => {
+                const canDelete = appState.companies.length > 1;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${comp.color}"></span>
+                        <span class="text-xs font-extrabold text-slate-800 truncate">${escapeHtml(comp.name)}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            onclick="startEditCompany('${comp.id}')"
+                            title="تعديل الشركة"
+                            class="w-7 h-7 rounded-lg bg-white hover:bg-blue-50 text-blue-600 border border-slate-200 flex items-center justify-center text-xs transition"
+                        >
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button
+                            type="button"
+                            ${canDelete ? `onclick="openDeleteCompanyModal('${comp.id}')"` : 'disabled'}
+                            title="${canDelete ? 'حذف الشركة' : 'يجب الإبقاء على شركة واحدة على الأقل'}"
+                            class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition ${
+                                canDelete
+                                    ? 'bg-white hover:bg-red-50 text-red-600 border border-slate-200'
+                                    : 'bg-slate-100 text-slate-300 border border-slate-200 cursor-not-allowed'
+                            }"
+                        >
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        let pendingDeleteCompanyId = null;
+
+        function openDeleteCompanyModal(companyId) {
+            if (appState.companies.length <= 1) {
+                showToast('يجب الإبقاء على شركة واحدة على الأقل');
+                return;
+            }
+            const comp = findCompany(companyId);
+            if (!comp) return;
+
+            pendingDeleteCompanyId = companyId;
+            const nameEl = document.getElementById('deleteCompanyTargetName');
+            const confirmBtn = document.getElementById('confirmDeleteCompanyBtn');
+            const modal = document.getElementById('deleteCompanyConfirmModal');
+
+            if (nameEl) nameEl.textContent = comp.name;
+            if (confirmBtn) {
+                confirmBtn.onclick = () => confirmDeleteCompany();
+            }
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeDeleteCompanyModal() {
+            pendingDeleteCompanyId = null;
+            const modal = document.getElementById('deleteCompanyConfirmModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function confirmDeleteCompany() {
+            if (!pendingDeleteCompanyId) return;
+            if (appState.companies.length <= 1) {
+                closeDeleteCompanyModal();
+                showToast('يجب الإبقاء على شركة واحدة على الأقل');
+                return;
+            }
+
+            const comp = findCompany(pendingDeleteCompanyId);
+            const removedName = comp ? comp.name : 'الشركة';
+            const wasEditing = document.getElementById('editingCompanyId')?.value === pendingDeleteCompanyId;
+
+            appState.companies = appState.companies.filter(c => c.id !== pendingDeleteCompanyId);
+
+            if (appState.selectedFilterCompany === pendingDeleteCompanyId) {
+                appState.selectedFilterCompany = 'ALL';
+            }
+
+            saveState();
+            closeDeleteCompanyModal();
+            if (wasEditing) {
+                resetCompanyEditorForm();
+            }
+            renderManageCompaniesList();
+            syncDayUI();
+            populateMonthlyCompanyFilter();
+            if (activeTabView === 'monthly') {
+                renderMonthlyReport();
+            }
+            showToast(`تم حذف شركة "${removedName}"`);
+        }
+
+        function handleAddCompany(e) {
+            e.preventDefault();
+            const editIdEl = document.getElementById('editingCompanyId');
+            const nameInput = document.getElementById('newCompanyNameInput');
+            const colorInput = document.getElementById('selectedCompanyColor');
+            const name = nameInput ? nameInput.value.trim() : '';
+            if (!name) return;
+
+            const editId = editIdEl ? editIdEl.value : '';
+            const color = colorInput ? (colorInput.value || '#2563eb') : '#2563eb';
+
+            if (editId) {
+                const idx = appState.companies.findIndex(c => c.id === editId);
+                if (idx !== -1) {
+                    appState.companies[idx] = {
+                        ...appState.companies[idx],
+                        name,
+                        color
+                    };
+                    saveState();
+                    resetCompanyEditorForm();
+                    renderManageCompaniesList();
+                    syncDayUI();
+                    populateMonthlyCompanyFilter();
+                    if (activeTabView === 'monthly') {
+                        renderMonthlyReport();
+                    }
+                    showToast(`تم تحديث شركة "${name}"`);
+                    return;
+                }
+            }
+
+            const id = 'comp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            appState.companies.push({ id, name, color });
+            appState.selectedFilterCompany = id;
+            saveState();
+
+            resetCompanyEditorForm();
+            renderManageCompaniesList();
+            syncDayUI();
+            populateMonthlyCompanyFilter();
+            if (activeTabView === 'monthly') {
+                renderMonthlyReport();
+            }
+            const orderCompSelect = document.getElementById('orderCompanySelect');
+            if (orderCompSelect) orderCompSelect.value = id;
+            showToast(`تمت إضافة شركة "${name}"`);
+        }
+
+        // ==================== ORDERS LOGIC ====================
+        function setPaymentType(type) {
+            const validType = type === 'online' ? 'online' : 'cash';
+            const inputEl = document.getElementById('paymentTypeInput');
+            const cashBtn = document.getElementById('payCashBtn');
+            const onlineBtn = document.getElementById('payOnlineBtn');
+
+            if (inputEl) inputEl.value = validType;
+
+            if (cashBtn && onlineBtn) {
+                if (validType === 'cash') {
+                    cashBtn.className = 'pay-type-btn py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition';
+                    onlineBtn.className = 'pay-type-btn py-1.5 rounded-lg text-xs font-bold text-slate-600 transition';
+                } else {
+                    onlineBtn.className = 'pay-type-btn py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition';
+                    cashBtn.className = 'pay-type-btn py-1.5 rounded-lg text-xs font-bold text-slate-600 transition';
+                }
+            }
+        }
+
+        function handleOrderSubmit(e) {
+            e.preventDefault();
+            const day = getDayData(currentActiveDate);
+
+            const editIdEl = document.getElementById('editOrderId');
+            const companySelectEl = document.getElementById('orderCompanySelect');
+            const orderValEl = document.getElementById('orderValueInput');
+            const deliveryFeeEl = document.getElementById('deliveryFeeInput');
+            const payTypeEl = document.getElementById('paymentTypeInput');
+            const noteEl = document.getElementById('orderNoteInput');
+
+            const editId = editIdEl ? editIdEl.value : '';
+            const companyId = companySelectEl ? companySelectEl.value : (appState.companies[0]?.id || 'direct');
+            const orderValue = parseFloat(orderValEl ? orderValEl.value : 0) || 0;
+            const deliveryFee = parseFloat(deliveryFeeEl ? deliveryFeeEl.value : 0) || 0;
+            const paymentType = payTypeEl ? payTypeEl.value : 'cash';
+            const note = noteEl ? noteEl.value.trim() : '';
+
+            if (orderValue < 0 || deliveryFee < 0) {
+                showToast('يرجى إدخال قيم صحيحة غير سالبة');
+                return;
+            }
+
+            if (editId) {
+                const idx = day.orders.findIndex(o => o.id === editId);
+                if (idx !== -1) {
+                    day.orders[idx] = {
+                        ...day.orders[idx],
+                        companyId,
+                        orderValue,
+                        deliveryFee,
+                        paymentType,
+                        note
+                    };
+                    showToast('تم تحديث بيانات الطلب');
+                }
+            } else {
+                const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+                day.orders.unshift({
+                    id: 'ord_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    companyId,
+                    orderValue,
+                    deliveryFee,
+                    paymentType,
+                    note,
+                    time: nowTime
+                });
+                showToast('تم تسجيل الطلب بنجاح');
+            }
+
+            saveState();
+            resetOrderForm();
+            syncDayUI();
+        }
+
+        function startEditOrder(orderId) {
+            const day = getDayData(currentActiveDate);
+            const order = day.orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            const editIdEl = document.getElementById('editOrderId');
+            const companySelectEl = document.getElementById('orderCompanySelect');
+            const orderValEl = document.getElementById('orderValueInput');
+            const deliveryFeeEl = document.getElementById('deliveryFeeInput');
+            const noteEl = document.getElementById('orderNoteInput');
+            const titleEl = document.getElementById('orderFormTitle');
+            const submitBtnEl = document.getElementById('submitOrderBtn');
+            const cancelBtnEl = document.getElementById('cancelEditOrderBtn');
+
+            if (editIdEl) editIdEl.value = order.id;
+            if (companySelectEl) {
+                if (!findCompany(order.companyId) && appState.companies.length > 0) {
+                    companySelectEl.value = appState.companies[0].id;
+                } else {
+                    companySelectEl.value = order.companyId;
+                }
+            }
+            if (orderValEl) orderValEl.value = order.orderValue;
+            if (deliveryFeeEl) deliveryFeeEl.value = order.deliveryFee;
+            if (noteEl) noteEl.value = order.note || '';
+            setPaymentType(order.paymentType || 'cash');
+
+            if (titleEl) titleEl.textContent = 'تعديل الطلب';
+            if (submitBtnEl) submitBtnEl.innerHTML = `<i class="fa-solid fa-check-circle"></i><span>حفظ التعديلات</span>`;
+            if (cancelBtnEl) cancelBtnEl.classList.remove('hidden');
+
+            const formEl = document.getElementById('orderForm');
+            if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function cancelOrderEdit() {
+            resetOrderForm();
+        }
+
+        function resetOrderForm() {
+            const editIdEl = document.getElementById('editOrderId');
+            const orderValEl = document.getElementById('orderValueInput');
+            const deliveryFeeEl = document.getElementById('deliveryFeeInput');
+            const noteEl = document.getElementById('orderNoteInput');
+            const titleEl = document.getElementById('orderFormTitle');
+            const submitBtnEl = document.getElementById('submitOrderBtn');
+            const cancelBtnEl = document.getElementById('cancelEditOrderBtn');
+
+            if (editIdEl) editIdEl.value = '';
+            if (orderValEl) orderValEl.value = '';
+            if (deliveryFeeEl) deliveryFeeEl.value = '';
+            if (noteEl) noteEl.value = '';
+            setPaymentType('cash');
+
+            if (titleEl) titleEl.textContent = 'تسجيل طلب جديد';
+            if (submitBtnEl) submitBtnEl.innerHTML = `<i class="fa-solid fa-plus-circle"></i><span>إضافة الطلب إلى سجل اليوم</span>`;
+            if (cancelBtnEl) cancelBtnEl.classList.add('hidden');
+        }
+
+        function deleteOrder(orderId) {
+            const day = getDayData(currentActiveDate);
+            day.orders = day.orders.filter(o => o.id !== orderId);
+            const editIdEl = document.getElementById('editOrderId');
+            if (editIdEl && editIdEl.value === orderId) {
+                resetOrderForm();
+            }
+            saveState();
+            syncDayUI();
+            showToast('تم حذف الطلب');
+        }
+
+        function updateSelectedCompanyStats() {
+            const day = getDayData(currentActiveDate);
+            const list = appState.selectedFilterCompany === 'ALL'
+                ? day.orders
+                : day.orders.filter(o => o.companyId === appState.selectedFilterCompany);
+
+            const count = list.length;
+            const deliverySum = list.reduce((acc, o) => acc + (Number(o.deliveryFee) || 0), 0);
+            const orderValSum = list.reduce((acc, o) => acc + (Number(o.orderValue) || 0), 0);
+
+            const countEl = document.getElementById('compOrdersCount');
+            const delivEl = document.getElementById('compDeliveryTotal');
+            const ordValEl = document.getElementById('compOrderValueTotal');
+
+            if (countEl) countEl.textContent = count;
+            if (delivEl) delivEl.textContent = formatCurrency(deliverySum);
+            if (ordValEl) ordValEl.textContent = formatCurrency(orderValSum);
+        }
+
+        function renderOrdersList() {
+            const day = getDayData(currentActiveDate);
+            const container = document.getElementById('ordersListContainer');
+            const countBadge = document.getElementById('filteredOrdersCount');
+            const statusBadge = document.getElementById('filterStatusBadge');
+            if (!container) return;
+
+            const filtered = appState.selectedFilterCompany === 'ALL'
+                ? day.orders
+                : day.orders.filter(o => o.companyId === appState.selectedFilterCompany);
+
+            if (countBadge) countBadge.textContent = filtered.length;
+            if (statusBadge) {
+                statusBadge.textContent = appState.selectedFilterCompany === 'ALL'
+                    ? 'جميع الشركات'
+                    : getCompanyName(appState.selectedFilterCompany);
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                        <i class="fa-solid fa-box text-slate-300 text-2xl mb-1.5"></i>
+                        <p class="text-xs font-bold text-slate-500">لا توجد طلبات مسجلة في هذا التصنيف</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            filtered.forEach((order, index) => {
+                const comp = findCompany(order.companyId) || { name: 'شركة', color: '#64748b' };
+                const isCash = (order.paymentType || 'cash') === 'cash';
+                const item = document.createElement('div');
+                item.className = 'bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 rounded-xl p-3 flex items-center justify-between gap-2 transition';
+
+                item.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[11px] font-extrabold text-slate-400">#${filtered.length - index}</span>
+                            <span class="inline-flex items-center gap-1 text-xs font-extrabold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800">
+                                <span class="w-2 h-2 rounded-full" style="background-color:${comp.color}"></span>
+                                ${escapeHtml(comp.name)}
+                            </span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${isCash ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">
+                                ${isCash ? 'كاش' : 'أونلاين'}
+                            </span>
+                            ${order.time ? `<span class="text-[10px] text-slate-400">${escapeHtml(order.time)}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-3 mt-1.5 text-xs">
+                            <span class="text-slate-600 font-semibold">قيمة الطلب: <strong class="text-blue-700">${formatMoney(order.orderValue)}</strong></span>
+                            <span class="text-slate-600 font-semibold">التوصيل: <strong class="text-emerald-600">+${formatMoney(order.deliveryFee)}</strong></span>
+                        </div>
+                        ${order.note ? `<p class="text-[11px] text-slate-500 mt-1 truncate"><i class="fa-regular fa-note-sticky ml-1"></i>${escapeHtml(order.note)}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="startEditOrder('${order.id}')" title="تعديل" class="w-8 h-8 rounded-lg bg-white hover:bg-blue-50 text-blue-600 border border-slate-200 flex items-center justify-center transition">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteOrder('${order.id}')" title="حذف" class="w-8 h-8 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-slate-200 flex items-center justify-center transition">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // ==================== EXPENSES LOGIC ====================
+        function quickFillExpense(title) {
+            const titleInput = document.getElementById('expenseTitleInput');
+            const amountInput = document.getElementById('expenseAmountInput');
+            if (titleInput) titleInput.value = title;
+            if (amountInput) amountInput.focus();
+        }
+
+        function handleExpenseSubmit(e) {
+            e.preventDefault();
+            const day = getDayData(currentActiveDate);
+            const titleEl = document.getElementById('expenseTitleInput');
+            const amountEl = document.getElementById('expenseAmountInput');
+
+            const title = titleEl ? titleEl.value.trim() : '';
+            const amount = parseFloat(amountEl ? amountEl.value : 0) || 0;
+
+            if (!title || amount <= 0) {
+                showToast('يرجى إدخال بيان المشترى ومبلغ صحيح');
+                return;
+            }
+
+            const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            day.expenses.unshift({
+                id: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                title,
+                amount,
+                time: nowTime
+            });
+
+            saveState();
+            if (titleEl) titleEl.value = '';
+            if (amountEl) amountEl.value = '';
+            syncDayUI();
+            showToast('تم تسجيل المشترى');
+        }
+
+        function deleteExpense(expenseId) {
+            const day = getDayData(currentActiveDate);
+            day.expenses = day.expenses.filter(ex => ex.id !== expenseId);
+            saveState();
+            syncDayUI();
+            showToast('تم حذف المشترى');
+        }
+
+        function renderExpensesList() {
+            const day = getDayData(currentActiveDate);
+            const container = document.getElementById('expensesListContainer');
+            const totalBadge = document.getElementById('expensesTotalBadge');
+            if (!container) return;
+
+            const totalExpenses = day.expenses.reduce((sum, ex) => sum + (Number(ex.amount) || 0), 0);
+            if (totalBadge) totalBadge.textContent = formatMoney(totalExpenses);
+
+            if (day.expenses.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-slate-400 py-3">لا توجد مشتريات أو مصاريف مسجلة اليوم</p>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            day.expenses.forEach(ex => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-rose-50/50 border border-rose-100 rounded-xl px-3 py-2';
+                row.innerHTML = `
+                    <div class="min-w-0">
+                        <span class="text-xs font-bold text-slate-800 block truncate">${escapeHtml(ex.title)}</span>
+                        ${ex.time ? `<span class="text-[10px] text-slate-400">${escapeHtml(ex.time)}</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs font-extrabold text-rose-600">- ${formatCurrency(ex.amount)}</span>
+                        <button type="button" onclick="deleteExpense('${ex.id}')" class="w-7 h-7 rounded-lg bg-white hover:bg-red-50 text-red-500 border border-rose-200 flex items-center justify-center transition">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // ==================== CALCULATIONS & DAILY SUMMARY ====================
+        function calculateDayTotals(dayRecord) {
+            const day = dayRecord || createEmptyDayRecord();
+            const orders = Array.isArray(day.orders) ? day.orders : [];
+            const expenses = Array.isArray(day.expenses) ? day.expenses : [];
+            const openingBalance = Number(day.openingBalance) || 0;
+
+            const totalDelivery = orders.reduce((s, o) => s + (Number(o.deliveryFee) || 0), 0);
+            const totalOrdersValue = orders.reduce((s, o) => s + (Number(o.orderValue) || 0), 0);
+            const cashOrdersValue = orders
+                .filter(o => (o.paymentType || 'cash') === 'cash')
+                .reduce((s, o) => s + (Number(o.orderValue) || 0), 0);
+            const totalExpenses = expenses.reduce((s, ex) => s + (Number(ex.amount) || 0), 0);
+
+            const expectedCash = openingBalance + cashOrdersValue + totalDelivery - totalExpenses;
+            const netProfit = totalDelivery - totalExpenses;
+
+            return {
+                openingBalance,
+                ordersCount: orders.length,
+                totalDelivery,
+                totalOrdersValue,
+                cashOrdersValue,
+                totalExpenses,
+                expectedCash,
+                netProfit
+            };
+        }
+
+        function renderDailySummary() {
+            const day = getDayData(currentActiveDate);
+            const t = calculateDayTotals(day);
+
+            const elDelivery = document.getElementById('totalDeliverySummary');
+            const elOrdersVal = document.getElementById('totalOrdersValueSummary');
+            const elOpening = document.getElementById('summaryOpeningBalance');
+            const elCashOrders = document.getElementById('summaryCashOrders');
+            const elExpenses = document.getElementById('summaryExpenses');
+            const elExpectedCash = document.getElementById('summaryExpectedCash');
+            const elNetProfit = document.getElementById('summaryNetProfit');
+
+            if (elDelivery) elDelivery.textContent = formatCurrency(t.totalDelivery);
+            if (elOrdersVal) elOrdersVal.textContent = formatCurrency(t.totalOrdersValue);
+            if (elOpening) elOpening.textContent = formatCurrency(t.openingBalance);
+            if (elCashOrders) elCashOrders.textContent = formatCurrency(t.cashOrdersValue);
+            if (elExpenses) elExpenses.textContent = `- ${formatCurrency(t.totalExpenses)}`;
+            if (elExpectedCash) elExpectedCash.textContent = formatCurrency(t.expectedCash);
+            if (elNetProfit) elNetProfit.textContent = formatCurrency(t.netProfit);
+
+            const breakdownContainer = document.getElementById('companiesBreakdownList');
+            if (!breakdownContainer) return;
+            breakdownContainer.innerHTML = '';
+
+            appState.companies.forEach(comp => {
+                const compOrders = day.orders.filter(o => o.companyId === comp.id);
+                const cCount = compOrders.length;
+                const cDelivery = compOrders.reduce((s, o) => s + (Number(o.deliveryFee) || 0), 0);
+                const cOrderVal = compOrders.reduce((s, o) => s + (Number(o.orderValue) || 0), 0);
+
+                if (cCount === 0 && appState.selectedFilterCompany !== comp.id) return;
+
+                const row = document.createElement('div');
+                row.className = 'bg-white/5 rounded-xl px-3 py-2 flex items-center justify-between text-[11px]';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background-color:${comp.color}"></span>
+                        <span class="font-bold text-white">${escapeHtml(comp.name)}</span>
+                        <span class="text-slate-400">(${cCount} طلب)</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-blue-300">طلبيات: <strong>${formatMoney(cOrderVal)}</strong></span>
+                        <span class="text-emerald-300">توصيل: <strong>${formatMoney(cDelivery)}</strong></span>
+                    </div>
+                `;
+                breakdownContainer.appendChild(row);
+            });
+
+            if (breakdownContainer.children.length === 0) {
+                breakdownContainer.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-1">لا توجد حركات شركات مسجلة بعد</p>`;
+            }
+        }
+
+        // ==================== RESET DAY MODAL ====================
+        function openResetModal() {
+            const label = document.getElementById('resetTargetDateLabel');
+            const modal = document.getElementById('resetConfirmModal');
+            if (label) label.textContent = currentActiveDate;
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('resetConfirmModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function confirmResetDay() {
+            appState.days[currentActiveDate] = createEmptyDayRecord();
+            resetOrderForm();
+            saveState();
+            closeResetModal();
+            syncDayUI();
+            if (activeTabView === 'monthly') {
+                renderMonthlyReport();
+            }
+            showToast(`تم تصفير بيانات يوم ${currentActiveDate}`);
+        }
+
+        // ==================== MONTHLY REPORT ====================
+        function populateMonthlyCompanyFilter() {
+            const select = document.getElementById('monthlyCompanyFilter');
+            if (!select) return;
+            const prev = select.value || 'ALL';
+            select.innerHTML = `<option value="ALL">كل الشركات</option>`;
+            appState.companies.forEach(comp => {
+                const opt = document.createElement('option');
+                opt.value = comp.id;
+                opt.textContent = comp.name;
+                select.appendChild(opt);
+            });
+            select.value = (prev === 'ALL' || findCompany(prev)) ? prev : 'ALL';
+        }
+
+        function getSelectedMonthKey() {
+            const picker = document.getElementById('monthPickerInput');
+            return (picker && picker.value) ? picker.value : currentActiveDate.slice(0, 7);
+        }
+
+        function collectMonthData(monthKey) {
+            const monthDates = Object.keys(appState.days || {})
+                .filter(d => d.startsWith(monthKey + '-'))
+                .sort();
+
+            let totalDelivery = 0;
+            let totalOrdersValue = 0;
+            let totalExpenses = 0;
+            let ordersCount = 0;
+            let expensesCount = 0;
+            let activeDaysCount = 0;
+
+            const companyStats = {};
+            appState.companies.forEach(c => {
+                companyStats[c.id] = {
+                    id: c.id,
+                    name: c.name,
+                    color: c.color,
+                    count: 0,
+                    delivery: 0,
+                    orderValue: 0
+                };
+            });
+
+            const transactions = [];
+
+            monthDates.forEach(dateStr => {
+                const day = getDayData(dateStr);
+                const dayOrders = Array.isArray(day.orders) ? day.orders : [];
+                const dayExpenses = Array.isArray(day.expenses) ? day.expenses : [];
+
+                if (dayOrders.length > 0 || dayExpenses.length > 0 || (Number(day.openingBalance) || 0) > 0) {
+                    activeDaysCount += 1;
+                }
+
+                dayOrders.forEach(o => {
+                    const deliv = Number(o.deliveryFee) || 0;
+                    const val = Number(o.orderValue) || 0;
+                    totalDelivery += deliv;
+                    totalOrdersValue += val;
+                    ordersCount += 1;
+
+                    if (!companyStats[o.companyId]) {
+                        const fallback = findCompany(o.companyId);
+                        companyStats[o.companyId] = {
+                            id: o.companyId,
+                            name: fallback ? fallback.name : 'شركة أخرى',
+                            color: fallback ? fallback.color : '#64748b',
+                            count: 0,
+                            delivery: 0,
+                            orderValue: 0
+                        };
+                    }
+                    companyStats[o.companyId].count += 1;
+                    companyStats[o.companyId].delivery += deliv;
+                    companyStats[o.companyId].orderValue += val;
+
+                    transactions.push({
+                        kind: 'ORDER',
+                        date: dateStr,
+                        time: o.time || '',
+                        companyId: o.companyId,
+                        companyName: getCompanyName(o.companyId),
+                        orderValue: val,
+                        deliveryFee: deliv,
+                        paymentType: o.paymentType || 'cash',
+                        note: o.note || ''
+                    });
+                });
+
+                dayExpenses.forEach(ex => {
+                    const amt = Number(ex.amount) || 0;
+                    totalExpenses += amt;
+                    expensesCount += 1;
+                    transactions.push({
+                        kind: 'EXPENSE',
+                        date: dateStr,
+                        time: ex.time || '',
+                        title: ex.title || 'مصروف',
+                        amount: amt
+                    });
+                });
+            });
+
+            const netProfit = totalDelivery - totalExpenses;
+            transactions.sort((a, b) => b.date.localeCompare(a.date));
+
+            return {
+                monthKey,
+                monthDates,
+                activeDaysCount,
+                ordersCount,
+                expensesCount,
+                totalDelivery,
+                totalOrdersValue,
+                totalExpenses,
+                netProfit,
+                companyStats: Object.values(companyStats),
+                transactions
+            };
+        }
+
+        function renderMonthlyReport() {
+            const monthKey = getSelectedMonthKey();
+            const data = collectMonthData(monthKey);
+
+            const elNet = document.getElementById('monthlyNetProfit');
+            const elDeliv = document.getElementById('monthlyTotalDelivery');
+            const elOrdVal = document.getElementById('monthlyTotalOrdersValue');
+            const elExp = document.getElementById('monthlyTotalExpenses');
+            const elDays = document.getElementById('monthlyActiveDaysCount');
+            const elOrdCnt = document.getElementById('monthlyOrdersCount');
+            const elExpCnt = document.getElementById('monthlyExpensesCount');
+
+            if (elNet) elNet.textContent = formatCurrency(data.netProfit);
+            if (elDeliv) elDeliv.textContent = formatCurrency(data.totalDelivery);
+            if (elOrdVal) elOrdVal.textContent = formatCurrency(data.totalOrdersValue);
+            if (elExp) elExp.textContent = formatCurrency(data.totalExpenses);
+            if (elDays) elDays.textContent = data.activeDaysCount;
+            if (elOrdCnt) elOrdCnt.textContent = data.ordersCount;
+            if (elExpCnt) elExpCnt.textContent = data.expensesCount;
+
+            const compContainer = document.getElementById('monthlyCompaniesBreakdown');
+            if (compContainer) {
+                compContainer.innerHTML = '';
+                const activeComps = data.companyStats.filter(c => c.count > 0 || c.delivery > 0 || c.orderValue > 0);
+                if (activeComps.length === 0) {
+                    compContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">لا توجد طلبات مسجلة في هذا الشهر</p>`;
+                } else {
+                    activeComps.forEach(c => {
+                        const row = document.createElement('div');
+                        row.className = 'bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 flex items-center justify-between text-xs';
+                        row.innerHTML = `
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full" style="background-color:${c.color}"></span>
+                                <span class="font-extrabold text-slate-800">${escapeHtml(c.name)}</span>
+                                <span class="text-[11px] text-slate-500">(${c.count} طلب)</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="text-blue-700 font-bold">طلبيات: ${formatMoney(c.orderValue)}</span>
+                                <span class="text-emerald-600 font-extrabold">توصيل: ${formatMoney(c.delivery)}</span>
+                            </div>
+                        `;
+                        compContainer.appendChild(row);
+                    });
+                }
+            }
+
+            const typeFilterEl = document.getElementById('monthlyTxTypeFilter');
+            const compFilterEl = document.getElementById('monthlyCompanyFilter');
+            const typeFilter = typeFilterEl ? typeFilterEl.value : 'ALL';
+            const compFilter = compFilterEl ? compFilterEl.value : 'ALL';
+
+            const filteredTx = data.transactions.filter(tx => {
+                if (typeFilter !== 'ALL' && tx.kind !== typeFilter) return false;
+                if (compFilter !== 'ALL') {
+                    if (tx.kind !== 'ORDER' || tx.companyId !== compFilter) return false;
+                }
+                return true;
+            });
+
+            const txCountEl = document.getElementById('monthlyTxCount');
+            const txListEl = document.getElementById('monthlyTransactionsList');
+            if (txCountEl) txCountEl.textContent = filteredTx.length;
+
+            if (txListEl) {
+                txListEl.innerHTML = '';
+                if (filteredTx.length === 0) {
+                    txListEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">لا توجد حركات مطابقة للفلاتر المحددة</p>`;
+                } else {
+                    filteredTx.forEach(tx => {
+                        const card = document.createElement('div');
+                        if (tx.kind === 'ORDER') {
+                            card.className = 'bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs';
+                            card.innerHTML = `
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[10px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">طلب</span>
+                                        <span class="font-extrabold text-slate-800">${escapeHtml(tx.companyName)}</span>
+                                        <span class="text-[10px] text-slate-400">${escapeHtml(tx.date)} ${tx.time ? '• ' + escapeHtml(tx.time) : ''}</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-600 mt-1">
+                                        قيمة الطلب: <strong class="text-blue-700">${formatMoney(tx.orderValue)}</strong> • توصيل: <strong class="text-emerald-600">+${formatMoney(tx.deliveryFee)}</strong>
+                                    </div>
+                                </div>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0">
+                                    ${tx.paymentType === 'online' ? 'أونلاين' : 'كاش'}
+                                </span>
+                            `;
+                        } else {
+                            card.className = 'bg-rose-50/50 border border-rose-100 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs';
+                            card.innerHTML = `
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[10px] font-bold bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded">مشترى</span>
+                                        <span class="font-extrabold text-slate-800">${escapeHtml(tx.title)}</span>
+                                        <span class="text-[10px] text-slate-400">${escapeHtml(tx.date)} ${tx.time ? '• ' + escapeHtml(tx.time) : ''}</span>
+                                    </div>
+                                </div>
+                                <span class="font-extrabold text-rose-600 shrink-0">- ${formatCurrency(tx.amount)}</span>
+                            `;
+                        }
+                        txListEl.appendChild(card);
+                    });
+                }
+            }
+        }
+
+        // ==================== SHARE & UTILITIES ====================
+        function shareTextViaWhatsAppOrCopy(text) {
+            const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+            const opened = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!opened) {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    showToast('تم نسخ التقرير إلى الحافظة');
+                } catch (err) {
+                    showToast('تعذر فتح واتساب تلقائياً');
+                }
+            }
+        }
+
+        function shareDailyReportWhatsApp() {
+            const day = getDayData(currentActiveDate);
+            const t = calculateDayTotals(day);
+
+            const lines = [
+                `📊 *تقرير الديليفري اليومي (${currentActiveDate})*`,
+                `━━━━━━━━━━━━━━`,
+                `💰 الرصيد الافتتاحي: ${formatCurrency(t.openingBalance)}`,
+                `📦 عدد الطلبات: ${t.ordersCount}`,
+                `🚚 مجموع قيمة التوصيل: ${formatCurrency(t.totalDelivery)}`,
+                `🧾 مجموع قيمة الطلبيات: ${formatCurrency(t.totalOrdersValue)}`,
+                `🛒 المشتريات والمصاريف: ${formatCurrency(t.totalExpenses)}`,
+                `📈 صافي ربح اليوم: ${formatCurrency(t.netProfit)}`,
+                `💵 الكاش المتوقع: ${formatCurrency(t.expectedCash)}`
+            ];
+
+            shareTextViaWhatsAppOrCopy(lines.join('\n'));
+        }
+
+        function shareMonthlyReportWhatsApp() {
+            const monthKey = getSelectedMonthKey();
+            const d = collectMonthData(monthKey);
+
+            const lines = [
+                `📅 *التقرير الشهري للديليفري (${monthKey})*`,
+                `━━━━━━━━━━━━━━`,
+                `📆 أيام العمل: ${d.activeDaysCount} | 📦 الطلبات: ${d.ordersCount}`,
+                `🚚 مجموع قيمة التوصيل: ${formatCurrency(d.totalDelivery)}`,
+                `🧾 مجموع قيمة الطلبيات: ${formatCurrency(d.totalOrdersValue)}`,
+                `🛒 مجموع المشتريات: ${formatCurrency(d.totalExpenses)}`,
+                `💎 *صافي الربح الشهري: ${formatCurrency(d.netProfit)}*`
+            ];
+
+            shareTextViaWhatsAppOrCopy(lines.join('\n'));
+        }
+
+        function openInstallGuide() {
+            const modal = document.getElementById('installGuideModal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeInstallGuide() {
+            const modal = document.getElementById('installGuideModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toastBanner');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2400);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function setupPWA() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+                let iconUrl = '';
+                if (ctx) {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(0, 0, 512, 512);
+                    ctx.fillStyle = '#10b981';
+                    ctx.beginPath();
+                    ctx.arc(256, 256, 170, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 150px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('د', 256, 268);
+                    iconUrl = canvas.toDataURL('image/png');
+                }
+
+                const manifestData = {
+                    name: 'محاسبة الديليفري',
+                    short_name: 'ديليفري',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#f8fafc',
+                    theme_color: '#0f172a',
+                    lang: 'ar',
+                    dir: 'rtl',
+                    icons: iconUrl ? [
+                        { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ] : []
+                };
+                const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+                const manifestUrl = URL.createObjectURL(blob);
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = manifestUrl;
+                document.head.appendChild(link);
+            } catch (err) {
+                console.warn('PWA manifest setup skipped:', err);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            setupPWA();
+            loadState();
+
+            const currencyEl = document.getElementById('currencySelect');
+            if (currencyEl) currencyEl.value = appState.currency;
+
+            const monthPickerEl = document.getElementById('monthPickerInput');
+            if (monthPickerEl && !monthPickerEl.value) {
+                monthPickerEl.value = currentActiveDate.slice(0, 7);
+            }
+
+            resetOrderForm();
+            syncDayUI();
+            renderMonthlyReport();
+        });
+    </script>
+</body>
+</html>
