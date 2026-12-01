@@ -24,6 +24,7 @@
             #addCompanyModal,
             #deleteCompanyConfirmModal,
             #resetConfirmModal,
+            #restoreConfirmModal,
             #installGuideModal,
             #toastBanner {
                 display: none !important;
@@ -59,9 +60,9 @@
                         <option value="د.إ">د.إ درهم</option>
                         <option value="$">$ دولار</option>
                     </select>
-                    <button type="button" onclick="openInstallGuide()" title="تثبيت التطبيق" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold px-2.5 py-2 rounded-xl transition flex items-center gap-1">
+                    <button type="button" onclick="openInstallGuide()" title="تثبيت التطبيق / APK" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold px-2.5 py-2 rounded-xl transition flex items-center gap-1">
                         <i class="fa-solid fa-mobile-screen-button"></i>
-                        <span class="hidden sm:inline">تثبيت</span>
+                        <span class="hidden sm:inline">APK / تثبيت</span>
                     </button>
                 </div>
             </div>
@@ -452,6 +453,61 @@
                 <div id="monthlyTransactionsList" class="space-y-2 max-h-96 overflow-y-auto"></div>
             </section>
         </main>
+
+        <!-- 6. Backup & Restore Section (النسخ الاحتياطي واستعادة البيانات) -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center">
+                        <i class="fa-solid fa-shield-halved text-xs"></i>
+                    </span>
+                    <span>النسخ الاحتياطي واستعادة البيانات</span>
+                </h2>
+                <span id="backupSummaryStats" class="text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">0 يوم • 0 شركة</span>
+            </div>
+
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                احفظ نسخة احتياطية كاملة بجميع الأيام، الطلبات، المشتريات، والشركات لتفادي فقدانها عند تغيير الهاتف أو مسح بيانات المتصفح.
+            </p>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="downloadBackupJson()" class="bg-teal-600 hover:bg-teal-500 text-white font-extrabold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-download text-xs"></i>
+                    <span>تحميل نسخة (JSON)</span>
+                </button>
+                <button type="button" onclick="triggerBackupFilePicker()" class="bg-slate-800 hover:bg-slate-700 text-white font-extrabold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-upload text-xs"></i>
+                    <span>استعادة من ملف</span>
+                </button>
+                <input type="file" id="backupFileInput" accept=".json,application/json,text/plain" onchange="handleBackupFileSelected(event)" class="hidden">
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 space-y-2">
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <label for="backupTextBox" class="text-[11px] font-extrabold text-slate-700">نسخ أو لصق كود النسخة الاحتياطية مباشرة:</label>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="shareBackupViaWhatsApp()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+                            <i class="fa-brands fa-whatsapp"></i>
+                            <span>إرسال عبر واتساب</span>
+                        </button>
+                        <button type="button" onclick="copyBackupTextToClipboard()" class="text-[11px] font-bold text-teal-700 hover:text-teal-800 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>نسخ الكود</span>
+                        </button>
+                    </div>
+                </div>
+                <textarea
+                    id="backupTextBox"
+                    rows="3"
+                    placeholder="اضغط (تحميل نسخة) أو (نسخ الكود) لحفظ نسختك، أو الصق كود نسخة سابقة هنا ثم اضغط (استعادة من النص)..."
+                    class="w-full bg-slate-50 border border-slate-200 focus:border-teal-500 focus:bg-white rounded-xl p-2.5 text-[11px] font-mono text-slate-700 focus:outline-none"
+                ></textarea>
+                <button type="button" onclick="restoreBackupFromTextBox()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+                    <span>استعادة البيانات من النص أعلاه</span>
+                </button>
+            </div>
+        </section>
     </div>
 
     <!-- Bottom Navigation Bar -->
@@ -540,6 +596,24 @@
         </div>
     </div>
 
+    <!-- Restore Backup Confirmation Modal -->
+    <div id="restoreConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-base text-slate-900">استعادة النسخة الاحتياطية؟</h3>
+                <p id="restoreBackupSummaryText" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+                <p class="text-[11px] text-rose-600 font-bold mt-1.5">سيتم استبدال البيانات الحالية في التطبيق ببيانات هذه النسخة.</p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" id="confirmRestoreBackupBtn" class="flex-1 bg-teal-600 hover:bg-teal-500 text-white font-extrabold py-2.5 rounded-xl text-sm">نعم، استعادة</button>
+                <button type="button" onclick="closeRestoreConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-sm">تراجع</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom Toast Notification -->
     <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl z-50 hidden transition"></div>
 
@@ -547,18 +621,22 @@
     <div id="installGuideModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3 text-right">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 class="font-extrabold text-sm text-slate-900">تثبيت التطبيق على الهاتف</h3>
+                <h3 class="font-extrabold text-sm text-slate-900">تثبيت التطبيق واستخراج ملف APK</h3>
                 <button type="button" onclick="closeInstallGuide()" class="text-slate-400 hover:text-slate-600">
                     <i class="fa-solid fa-xmark text-base"></i>
                 </button>
             </div>
             <p class="text-xs text-slate-600 leading-relaxed">
-                لإضافة التطبيق إلى شاشة هاتفك الأندرويد والعمل بملء الشاشة: افتح القائمة العلوية في متصفح Chrome واضغط على <strong>"تثبيت التطبيق"</strong> أو <strong>"الإضافة إلى الشاشة الرئيسية"</strong>.
+                <strong>الطريقة الفورية على هاتفك:</strong> افتح رابط التطبيق في متصفح Chrome على الأندرويد، اضغط على النقاط الثلاث <strong>(⋮)</strong> في الأعلى ثم اختر <strong>"تثبيت التطبيق"</strong> ليصبح تطبيقاً مستقلاً على شاشتك.
             </p>
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 text-[11px] text-slate-700 leading-relaxed">
-                <p class="font-extrabold text-slate-900">تحويله إلى ملف أندرويد (APK) حقيقي:</p>
-                <p><strong>1. عبر Capacitor (الأسهل محلياً):</strong> ضع الملف داخل مجلد <code>www/index.html</code> ثم شغّل: <code>npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/android && npx cap init "DeliveryFinance" "com.delivery.finance" --web-dir=www && npx cap add android && npx cap open android</code> ثم ابنِ <strong>Build APK</strong> من Android Studio.</p>
-                <p><strong>2. عبر PWABuilder:</strong> ارفع الصفحة على استضافة HTTPS ثم أدخل الرابط في <strong>pwabuilder.com</strong> لتوليد حزمة أندرويد مباشرة.</p>
+                <p class="font-extrabold text-slate-900">توليد ملف Android APK عبر PWABuilder:</p>
+                <p>1. حمّل أيقونة التطبيق من الزر أدناه (<code>icon-512.png</code>) وارفعها مع ملف <code>index.html</code> المحدّث إلى مستودعك في GitHub.</p>
+                <button type="button" onclick="downloadAppIconPng()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-image"></i>
+                    <span>تحميل أيقونة التطبيق (icon-512.png)</span>
+                </button>
+                <p>2. افتح <strong>pwabuilder.com</strong> وأدخل رابط موقعك ثم اضغط <strong>حزمة للمتاجر (Package for stores) > Android</strong> لتحميل ملف الـ <strong>APK</strong>.</p>
             </div>
             <button type="button" onclick="closeInstallGuide()" class="w-full bg-slate-900 text-white font-extrabold py-2.5 rounded-xl text-xs">حسناً</button>
         </div>
@@ -668,10 +746,270 @@
         function saveState() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                updateBackupSummaryBadge();
             } catch (e) {
                 console.error('Error saving state:', e);
                 showToast('تعذر حفظ البيانات في التخزين المحلي');
             }
+        }
+
+        // ==================== BACKUP & RESTORE ====================
+        function buildBackupPayload() {
+            const sanitizedDays = {};
+            if (appState.days && typeof appState.days === 'object') {
+                Object.keys(appState.days).forEach(dateKey => {
+                    const rec = appState.days[dateKey] || {};
+                    sanitizedDays[dateKey] = {
+                        openingBalance: Number(rec.openingBalance) || 0,
+                        orders: Array.isArray(rec.orders) ? rec.orders : [],
+                        expenses: Array.isArray(rec.expenses) ? rec.expenses : []
+                    };
+                });
+            }
+
+            return {
+                app: 'delivery-finance-app',
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                state: {
+                    currency: appState.currency || '₪',
+                    selectedFilterCompany: appState.selectedFilterCompany || 'ALL',
+                    companies: Array.isArray(appState.companies) && appState.companies.length > 0
+                        ? appState.companies
+                        : [...DEFAULT_COMPANIES],
+                    days: sanitizedDays
+                }
+            };
+        }
+
+        function getBackupJsonString() {
+            return JSON.stringify(buildBackupPayload(), null, 2);
+        }
+
+        function updateBackupSummaryBadge() {
+            const badge = document.getElementById('backupSummaryStats');
+            if (!badge) return;
+            const daysCount = Object.keys(appState.days || {}).length;
+            const companiesCount = (appState.companies || []).length;
+            badge.textContent = `${daysCount} يوم • ${companiesCount} شركة`;
+        }
+
+        function downloadBackupJson() {
+            try {
+                const jsonStr = getBackupJsonString();
+                const textBox = document.getElementById('backupTextBox');
+                if (textBox) textBox.value = jsonStr;
+
+                const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `delivery-backup-${getTodayISO()}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast('تم تحميل ملف النسخة الاحتياطية');
+            } catch (err) {
+                console.error('Backup download error:', err);
+                showToast('تعذر تحميل ملف النسخة الاحتياطية');
+            }
+        }
+
+        function copyBackupTextToClipboard() {
+            const jsonStr = getBackupJsonString();
+            const textBox = document.getElementById('backupTextBox');
+            if (textBox) textBox.value = jsonStr;
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(jsonStr).then(() => {
+                    showToast('تم نسخ كود النسخة الاحتياطية');
+                }).catch(() => {
+                    fallbackCopyText(jsonStr);
+                });
+            } else {
+                fallbackCopyText(jsonStr);
+            }
+        }
+
+        function shareBackupViaWhatsApp() {
+            const compactBackupJson = JSON.stringify(buildBackupPayload());
+            const textBox = document.getElementById('backupTextBox');
+            if (textBox) textBox.value = compactBackupJson;
+
+            const daysCount = Object.keys(appState.days || {}).length;
+            const message = `🛡️ *نسخة احتياطية - تطبيق محاسبة الديليفري*\nالتاريخ: ${getTodayISO()} (${daysCount} يوم)\nانسخ النص التالي واحفظه لديك للاستعادة لاحقاً:\n\n${compactBackupJson}`;
+
+            if (message.length > 3500) {
+                copyBackupTextToClipboard();
+                showToast('النسخة كبيرة، تم نسخها للحافظة لإرسالها أو حفظها كملف');
+                return;
+            }
+
+            shareTextViaWhatsAppOrCopy(message);
+        }
+
+        function fallbackCopyText(text) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('تم نسخ كود النسخة الاحتياطية');
+            } catch (err) {
+                showToast('تم عرض الكود في الصندوق للنسخ اليدوي');
+            }
+        }
+
+        function triggerBackupFilePicker() {
+            const input = document.getElementById('backupFileInput');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        }
+
+        function handleBackupFileSelected(event) {
+            const file = event && event.target && event.target.files ? event.target.files[0] : null;
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e && e.target ? String(e.target.result || '') : '';
+                const textBox = document.getElementById('backupTextBox');
+                if (textBox) textBox.value = content;
+                prepareRestoreFromString(content);
+            };
+            reader.onerror = function() {
+                showToast('تعذر قراءة الملف المختار');
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function restoreBackupFromTextBox() {
+            const textBox = document.getElementById('backupTextBox');
+            const content = textBox ? textBox.value.trim() : '';
+            if (!content) {
+                showToast('يرجى لصق نص النسخة الاحتياطية أولاً');
+                return;
+            }
+            prepareRestoreFromString(content);
+        }
+
+        function parseAndNormalizeBackup(rawText) {
+            let cleanedText = String(rawText || '').trim();
+            const firstBrace = cleanedText.indexOf('{');
+            const lastBrace = cleanedText.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                cleanedText = cleanedText.slice(firstBrace, lastBrace + 1);
+            }
+            const parsed = JSON.parse(cleanedText);
+            const rawState = (parsed && parsed.state && typeof parsed.state === 'object')
+                ? parsed.state
+                : parsed;
+
+            if (!rawState || typeof rawState !== 'object' || !rawState.days || typeof rawState.days !== 'object') {
+                throw new Error('Invalid backup structure');
+            }
+
+            const normalizedCompanies = Array.isArray(rawState.companies) && rawState.companies.length > 0
+                ? rawState.companies.map((c, idx) => ({
+                    id: String(c.id || ('comp_' + idx)),
+                    name: String(c.name || 'شركة').trim() || 'شركة',
+                    color: String(c.color || COMPANY_COLORS[idx % COMPANY_COLORS.length])
+                }))
+                : [...DEFAULT_COMPANIES];
+
+            const normalizedDays = {};
+            let totalOrders = 0;
+            let totalExpenses = 0;
+
+            Object.keys(rawState.days).forEach(dateKey => {
+                const d = rawState.days[dateKey] || {};
+                const orders = Array.isArray(d.orders) ? d.orders : [];
+                const expenses = Array.isArray(d.expenses) ? d.expenses : [];
+                totalOrders += orders.length;
+                totalExpenses += expenses.length;
+
+                normalizedDays[dateKey] = {
+                    openingBalance: Number(d.openingBalance) || 0,
+                    orders,
+                    expenses
+                };
+            });
+
+            return {
+                state: {
+                    currency: String(rawState.currency || '₪'),
+                    selectedFilterCompany: String(rawState.selectedFilterCompany || 'ALL'),
+                    companies: normalizedCompanies,
+                    days: normalizedDays
+                },
+                meta: {
+                    daysCount: Object.keys(normalizedDays).length,
+                    companiesCount: normalizedCompanies.length,
+                    ordersCount: totalOrders,
+                    expensesCount: totalExpenses
+                }
+            };
+        }
+
+        let pendingRestoreState = null;
+
+        function prepareRestoreFromString(rawText) {
+            try {
+                const result = parseAndNormalizeBackup(rawText);
+                pendingRestoreState = result.state;
+
+                const summaryEl = document.getElementById('restoreBackupSummaryText');
+                const confirmBtn = document.getElementById('confirmRestoreBackupBtn');
+                const modal = document.getElementById('restoreConfirmModal');
+
+                if (summaryEl) {
+                    summaryEl.textContent = `تحتوي النسخة على ${result.meta.daysCount} يوم، ${result.meta.companiesCount} شركة، ${result.meta.ordersCount} طلب، و${result.meta.expensesCount} مشترى.`;
+                }
+                if (confirmBtn) {
+                    confirmBtn.onclick = () => executeRestoreBackup();
+                }
+                if (modal) modal.classList.remove('hidden');
+            } catch (err) {
+                console.error('Backup parse error:', err);
+                showToast('صيغة النسخة الاحتياطية غير صالحة');
+            }
+        }
+
+        function closeRestoreConfirmModal() {
+            pendingRestoreState = null;
+            const modal = document.getElementById('restoreConfirmModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function executeRestoreBackup() {
+            if (!pendingRestoreState) return;
+            appState = pendingRestoreState;
+            pendingRestoreState = null;
+
+            const availableDates = Object.keys(appState.days || {}).sort();
+            if (!appState.days[currentActiveDate]) {
+                currentActiveDate = availableDates.length > 0 ? availableDates[availableDates.length - 1] : getTodayISO();
+            }
+            getDayData(currentActiveDate);
+
+            const currencyEl = document.getElementById('currencySelect');
+            if (currencyEl) currencyEl.value = appState.currency;
+
+            const monthPickerEl = document.getElementById('monthPickerInput');
+            if (monthPickerEl) monthPickerEl.value = currentActiveDate.slice(0, 7);
+
+            saveState();
+            closeRestoreConfirmModal();
+            resetOrderForm();
+            syncDayUI();
+            populateMonthlyCompanyFilter();
+            renderMonthlyReport();
+            showToast('تمت استعادة النسخة الاحتياطية بنجاح');
         }
 
         // ==================== CURRENCY & FORMATTING ====================
@@ -796,6 +1134,7 @@
             renderOrdersList();
             renderExpensesList();
             renderDailySummary();
+            updateBackupSummaryBadge();
         }
 
         function updateOpeningBalance(val) {
@@ -1859,47 +2198,89 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function generateAppIconCanvas() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, 512, 512);
+                ctx.fillStyle = '#10b981';
+                ctx.beginPath();
+                ctx.arc(256, 256, 175, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 165px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('د', 256, 268);
+            }
+            return canvas;
+        }
+
+        function downloadAppIconPng() {
+            try {
+                const canvas = generateAppIconCanvas();
+                canvas.toBlob(blob => {
+                    if (!blob) return;
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'icon-512.png';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    showToast('تم تحميل icon-512.png');
+                }, 'image/png');
+            } catch (err) {
+                showToast('تعذر تحميل الأيقونة');
+            }
+        }
+
         function setupPWA() {
             try {
-                const canvas = document.createElement('canvas');
-                canvas.width = 512;
-                canvas.height = 512;
-                const ctx = canvas.getContext('2d');
-                let iconUrl = '';
-                if (ctx) {
-                    ctx.fillStyle = '#0f172a';
-                    ctx.fillRect(0, 0, 512, 512);
-                    ctx.fillStyle = '#10b981';
-                    ctx.beginPath();
-                    ctx.arc(256, 256, 170, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = 'bold 150px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText('د', 256, 268);
-                    iconUrl = canvas.toDataURL('image/png');
-                }
+                const canvas = generateAppIconCanvas();
+                const baseUrl = window.location.href.split('#')[0].split('?')[0];
+                const resolvedIconUrl = new URL('icon-512.png', baseUrl).href;
 
                 const manifestData = {
-                    name: 'محاسبة الديليفري',
+                    id: baseUrl,
+                    name: 'محاسبة الديليفري اليومي',
                     short_name: 'ديليفري',
-                    start_url: '.',
+                    description: 'تطبيق يومي وشهري لحساب طلبات الديليفري، أجور التوصيل، المشتريات، والنسخ الاحتياطي.',
+                    start_url: baseUrl,
+                    scope: new URL('.', baseUrl).href,
                     display: 'standalone',
+                    orientation: 'portrait',
                     background_color: '#f8fafc',
                     theme_color: '#0f172a',
                     lang: 'ar',
                     dir: 'rtl',
-                    icons: iconUrl ? [
-                        { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-                    ] : []
+                    icons: [
+                        {
+                            src: resolvedIconUrl,
+                            sizes: '512x512',
+                            type: 'image/png',
+                            purpose: 'any maskable'
+                        }
+                    ]
                 };
+
                 const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
                 const manifestUrl = URL.createObjectURL(blob);
                 const link = document.createElement('link');
                 link.rel = 'manifest';
                 link.href = manifestUrl;
                 document.head.appendChild(link);
+
+                if (canvas) {
+                    const appleIcon = document.createElement('link');
+                    appleIcon.rel = 'apple-touch-icon';
+                    appleIcon.href = canvas.toDataURL('image/png');
+                    document.head.appendChild(appleIcon);
+                }
             } catch (err) {
                 console.warn('PWA manifest setup skipped:', err);
             }
