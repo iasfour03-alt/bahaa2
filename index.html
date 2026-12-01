@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>تطبيق محاسبة الديليفري اليومي</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
@@ -630,12 +632,22 @@
                 <strong>الطريقة الفورية على هاتفك:</strong> افتح رابط التطبيق في متصفح Chrome على الأندرويد، اضغط على النقاط الثلاث <strong>(⋮)</strong> في الأعلى ثم اختر <strong>"تثبيت التطبيق"</strong> ليصبح تطبيقاً مستقلاً على شاشتك.
             </p>
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 text-[11px] text-slate-700 leading-relaxed">
-                <p class="font-extrabold text-slate-900">توليد ملف Android APK عبر PWABuilder:</p>
-                <p>1. حمّل أيقونة التطبيق من الزر أدناه (<code>icon-512.png</code>) وارفعها مع ملف <code>index.html</code> المحدّث إلى مستودعك في GitHub.</p>
-                <button type="button" onclick="downloadAppIconPng()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
-                    <i class="fa-solid fa-image"></i>
-                    <span>تحميل أيقونة التطبيق (icon-512.png)</span>
-                </button>
+                <p class="font-extrabold text-slate-900">ملفات PWA الجاهزة لتوليد APK عبر PWABuilder:</p>
+                <p>1. حمّل الملفات الثلاثة التالية وارفعها مع <code>index.html</code> في نفس المجلد بمستودعك في GitHub:</p>
+                <div class="grid grid-cols-1 gap-1.5">
+                    <button type="button" onclick="downloadAppIconPng()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-image"></i>
+                        <span>1. تحميل الأيقونة (icon-512.png)</span>
+                    </button>
+                    <button type="button" onclick="downloadManifestJsonFile()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-extrabold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-file-code"></i>
+                        <span>2. تحميل ملف التعريف (manifest.json)</span>
+                    </button>
+                    <button type="button" onclick="downloadServiceWorkerJsFile()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-gears"></i>
+                        <span>3. تحميل Service Worker (sw.js)</span>
+                    </button>
+                </div>
                 <p>2. افتح <strong>pwabuilder.com</strong> وأدخل رابط موقعك ثم اضغط <strong>حزمة للمتاجر (Package for stores) > Android</strong> لتحميل ملف الـ <strong>APK</strong>.</p>
             </div>
             <button type="button" onclick="closeInstallGuide()" class="w-full bg-slate-900 text-white font-extrabold py-2.5 rounded-xl text-xs">حسناً</button>
@@ -2219,6 +2231,90 @@
             return canvas;
         }
 
+        function getStaticManifestObject() {
+            return {
+                id: './index.html',
+                name: 'محاسبة الديليفري اليومي',
+                short_name: 'ديليفري',
+                description: 'تطبيق يومي وشهري لحساب طلبات الديليفري، أجور التوصيل، المشتريات، والنسخ الاحتياطي.',
+                start_url: './index.html',
+                scope: './',
+                display: 'standalone',
+                orientation: 'portrait',
+                background_color: '#f8fafc',
+                theme_color: '#0f172a',
+                lang: 'ar',
+                dir: 'rtl',
+                icons: [
+                    {
+                        src: 'icon-512.png',
+                        sizes: '512x512',
+                        type: 'image/png',
+                        purpose: 'any maskable'
+                    }
+                ]
+            };
+        }
+
+        function getServiceWorkerCodeString() {
+            return `const CACHE_NAME = 'delivery-finance-v3';
+const ASSETS_TO_CACHE = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-512.png'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(ASSETS_TO_CACHE))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    caches.match(event.request).then(cachedResponse => {
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+      return fetch(event.request)
+        .then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match('./index.html'));
+    })
+  );
+});
+`;
+        }
+
+        function triggerTextFileDownload(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
         function downloadAppIconPng() {
             try {
                 const canvas = generateAppIconCanvas();
@@ -2239,50 +2335,43 @@
             }
         }
 
+        function downloadManifestJsonFile() {
+            try {
+                const jsonStr = JSON.stringify(getStaticManifestObject(), null, 2);
+                triggerTextFileDownload('manifest.json', jsonStr, 'application/manifest+json;charset=utf-8');
+                showToast('تم تحميل manifest.json');
+            } catch (err) {
+                showToast('تعذر تحميل manifest.json');
+            }
+        }
+
+        function downloadServiceWorkerJsFile() {
+            try {
+                const swCode = getServiceWorkerCodeString();
+                triggerTextFileDownload('sw.js', swCode, 'application/javascript;charset=utf-8');
+                showToast('تم تحميل sw.js');
+            } catch (err) {
+                showToast('تعذر تحميل sw.js');
+            }
+        }
+
         function setupPWA() {
             try {
                 const canvas = generateAppIconCanvas();
-                const baseUrl = window.location.href.split('#')[0].split('?')[0];
-                const resolvedIconUrl = new URL('icon-512.png', baseUrl).href;
-
-                const manifestData = {
-                    id: baseUrl,
-                    name: 'محاسبة الديليفري اليومي',
-                    short_name: 'ديليفري',
-                    description: 'تطبيق يومي وشهري لحساب طلبات الديليفري، أجور التوصيل، المشتريات، والنسخ الاحتياطي.',
-                    start_url: baseUrl,
-                    scope: new URL('.', baseUrl).href,
-                    display: 'standalone',
-                    orientation: 'portrait',
-                    background_color: '#f8fafc',
-                    theme_color: '#0f172a',
-                    lang: 'ar',
-                    dir: 'rtl',
-                    icons: [
-                        {
-                            src: resolvedIconUrl,
-                            sizes: '512x512',
-                            type: 'image/png',
-                            purpose: 'any maskable'
-                        }
-                    ]
-                };
-
-                const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
-                const manifestUrl = URL.createObjectURL(blob);
-                const link = document.createElement('link');
-                link.rel = 'manifest';
-                link.href = manifestUrl;
-                document.head.appendChild(link);
-
                 if (canvas) {
                     const appleIcon = document.createElement('link');
                     appleIcon.rel = 'apple-touch-icon';
                     appleIcon.href = canvas.toDataURL('image/png');
                     document.head.appendChild(appleIcon);
                 }
+
+                if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+                    navigator.serviceWorker.register('./sw.js', { scope: './' })
+                        .then(() => console.log('Service Worker registered successfully'))
+                        .catch(err => console.warn('Service Worker registration notice:', err));
+                }
             } catch (err) {
-                console.warn('PWA manifest setup skipped:', err);
+                console.warn('PWA setup skipped:', err);
             }
         }
 
